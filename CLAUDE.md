@@ -12,6 +12,9 @@ See README.md for features, commands and the API error table. Keep that table in
 - Person colours mean "who" only. The stamp red is only for LUNAS and destructive actions. Keep every text/background pair at WCAG AA or better.
 
 ## Security
-- The only secret is `OPENROUTER_API_KEY`, used only in `lib/scan.ts` (server-only). Never use a `NEXT_PUBLIC_` name for it.
+- Secrets: `OPENROUTER_API_KEY` (`lib/scan.ts`), `DATABASE_URL` (`lib/db.ts`, the limited `patungan_app` role on cuaca's Supabase project) and `VAPID_PRIVATE_KEY` (`lib/push.ts`), all server-only. Never use a `NEXT_PUBLIC_` name for them. `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is public by design.
+- Live links: the browser never talks to the database. Tables sit in cuaca's Supabase project; RLS policies exist only for `patungan_app`, which has grants on Patungan's three tables only (never use cuaca's secret key here). anon/authenticated get nothing; only `/api/live*` touches them. Store only SHA-256 hashes of tokens. Link holders may only add or remove paid marks; amounts change only with the owner token, and the server recomputes transfers itself. Push endpoints are limited to known push services (no SSRF).
 - `/api/scan` checks size and magic bytes and has a best-effort in-memory rate limit. A hard spending cap in the OpenRouter dashboard is the real safety net.
-- Share links put the bill in the URL hash, so names and amounts never reach the server. The QRIS image stays in localStorage and is never put in the link.
+- Simple links put the bill in the URL hash, so names and amounts never reach the server. Live links store the packed bill in Supabase for 90 days. The QRIS image stays in localStorage and is never put in either.
+- Transfer keys on the server are person positions (`"0>2"`); `lib/live.ts` maps them to local ids. Keep `decodeBill` ids stable (`p0`, `i0`).
+- `public/sw.js` holds both offline caching and push handlers; bump `VERSION` when changing it.

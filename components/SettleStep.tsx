@@ -4,9 +4,10 @@ import { useRef, useState } from "react";
 import { getQris, setQris } from "@/lib/history";
 import { blobToDataUrl, shrinkImage } from "@/lib/image";
 import { rp } from "@/lib/money";
-import { transferKey, type Settlement } from "@/lib/settle";
+import { transferKey, type Settlement, type Transfer } from "@/lib/settle";
 import type { BillMath, PersonShare } from "@/lib/split";
 import type { Bill, Person } from "@/lib/types";
+import { NotifyButton } from "./NotifyButton";
 import { Slip } from "./ReceiptStep";
 import { BrandCard, Btn, Dot, MoneyInput, Sheet, buzz } from "./ui";
 
@@ -18,13 +19,17 @@ type Props = {
   notify: (m: string) => void;
   goSplit: () => void;
   onCopyMessage: () => void;
+  /** set when the bill has been shared as a live link */
+  liveToken?: string;
+  onPaidChange?: (t: Transfer, paid: boolean) => void;
 };
 
-export function SettleStep({ bill, math, settlement, update, notify, goSplit, onCopyMessage }: Props) {
+export function SettleStep({ bill, math, settlement, update, notify, goSplit, onCopyMessage, liveToken, onPaidChange }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const [together, setTogether] = useState(bill.payers.length > 1);
   const [qris, setQrisState] = useState<string | null>(() => getQris());
   const [qrisOpen, setQrisOpen] = useState(false);
+  const [notifyAs, setNotifyAs] = useState<string | null>(null);
   const qrisRef = useRef<HTMLInputElement>(null);
   const person = (id: string) => bill.people.find((p) => p.id === id);
 
@@ -53,12 +58,15 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
     });
   }
 
-  function toggleSettled(key: string) {
+  function toggleSettled(t: Transfer) {
     buzz();
+    const key = transferKey(t);
+    const paid = !bill.settled.includes(key);
     update((b) => ({
       ...b,
-      settled: b.settled.includes(key) ? b.settled.filter((k) => k !== key) : [...b.settled, key],
+      settled: paid ? [...b.settled, key] : b.settled.filter((k) => k !== key),
     }));
+    onPaidChange?.(t, paid);
   }
 
   async function onQris(file: File | undefined) {
@@ -77,6 +85,9 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
 
   const transfers = settlement.transfers;
   const doneCount = transfers.filter((t) => bill.settled.includes(transferKey(t))).length;
+  // Who gets the "X paid you" pings on this phone: the payer, or a pick when several paid.
+  const payerIds = [...new Set(bill.payers.map((p) => p.personId))].filter((id) => person(id));
+  const notifyId = payerIds.length === 1 ? payerIds[0] : notifyAs && payerIds.includes(notifyAs) ? notifyAs : null;
 
   return (
     <div className="space-y-5">
@@ -210,7 +221,7 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
                         {rp(t.amount)}
                       </span>
                       <button
-                        onClick={() => toggleSettled(key)}
+                        onClick={() => toggleSettled(t)}
                         aria-pressed={done}
                         aria-label={done ? "Mark as not paid" : "Mark as paid"}
                         className="flex h-10 min-w-[84px] shrink-0 items-center justify-center rounded-full text-sm text-ink-2"
@@ -227,6 +238,43 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
               })}
             </ul>
             {doneCount === transfers.length && <p className="mt-3 font-medium">Everyone&apos;s square. 🎉</p>}
+            {liveToken ? (
+              <div className="mt-4 space-y-3 border-t-[1.5px] border-dashed border-line pt-4">
+                <p className="text-sm text-ink-2">Live: friends can mark their own payment from the link, and it shows up here.</p>
+                {payerIds.length > 1 && (
+                  <div>
+                    <p className="mb-2 text-sm font-medium">Get pings as</p>
+                    <div className="flex flex-wrap gap-2">
+                      {payerIds.map((id) => {
+                        const p = person(id)!;
+                        const on = notifyId === id;
+                        return (
+                          <button
+                            key={id}
+                            aria-pressed={on}
+                            onClick={() => setNotifyAs(on ? null : id)}
+                            className={`flex h-9 items-center gap-2 rounded-full border-2 pr-3 pl-2.5 text-sm font-medium ${on ? "border-ink bg-ink text-paper" : "border-line bg-slip"}`}
+                          >
+                            <Dot person={p} size={10} />
+                            {p.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {notifyId && (
+                  <NotifyButton
+                    key={`${liveToken}:${notifyId}`}
+                    token={liveToken}
+                    personIndex={bill.people.findIndex((p) => p.id === notifyId)}
+                    notify={notify}
+                  />
+                )}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-ink-2">Share the link and friends can mark their own payment.</p>
+            )}
           </>
         )}
       </Slip>

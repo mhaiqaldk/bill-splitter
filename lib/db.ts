@@ -1,0 +1,19 @@
+import "server-only";
+import postgres from "postgres";
+import { ApiError } from "./api";
+
+/**
+ * Server-only Postgres connection as `patungan_app`, a role that can only touch
+ * Patungan's three tables (see supabase/migrations). Every route that calls this
+ * must check the bill's token itself. The browser never gets database access.
+ */
+let client: postgres.Sql | null = null;
+
+export function sql(): postgres.Sql {
+  if (client) return client;
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new ApiError(503, "LIVE_NOT_CONFIGURED", "Live links aren't set up yet. A simple link still works.");
+  // Supabase's transaction pooler (port 6543) doesn't support prepared statements.
+  client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 8, ssl: "require" });
+  return client;
+}

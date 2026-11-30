@@ -54,3 +54,39 @@ export function rateLimit(ip: string, { perWindow = 8, windowMs = 10 * 60_000, p
 export function clientIp(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
 }
+
+/** A separate best-effort limit per purpose ("live-create", "live-paid"…), so it never eats the scan quota. */
+const buckets = new Map<string, number[]>();
+
+export function limit(bucket: string, ip: string, perWindow: number, windowMs = 10 * 60_000): void {
+  const now = Date.now();
+  const key = `${bucket}:${ip}`;
+  const recent = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (recent.length >= perWindow) {
+    throw new ApiError(429, "RATE_LIMITED", "That's a lot of taps. Wait a few minutes and try again.");
+  }
+  recent.push(now);
+  buckets.set(key, recent);
+  if (buckets.size > 10_000) buckets.clear();
+}
+
+/** Reads a small JSON body, refusing anything large or malformed. */
+export async function readJson(req: Request, maxBytes = 40_000): Promise<Record<string, unknown>> {
+  if (Number(req.headers.get("content-length") ?? 0) > maxBytes) {
+    throw new ApiError(413, "BILL_TOO_LARGE", "That bill is too big to share live.");
+  }
+  let text: string;
+  try {
+    text = await req.text();
+  } catch {
+    throw new ApiError(400, "BAD_REQUEST", "Couldn't read the request.");
+  }
+  if (text.length > maxBytes) throw new ApiError(413, "BILL_TOO_LARGE", "That bill is too big to share live.");
+  try {
+    const body = JSON.parse(text) as unknown;
+    if (body && typeof body === "object" && !Array.isArray(body)) return body as Record<string, unknown>;
+  } catch {
+    /* fall through */
+  }
+  throw new ApiError(400, "BAD_REQUEST", "Send a JSON object.");
+}

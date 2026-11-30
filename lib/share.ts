@@ -69,11 +69,12 @@ export function decodeBill(hash: string): Bill | null {
     const p = JSON.parse(json) as unknown[];
     if (!Array.isArray(p) || p[0] !== 1) return null;
 
-    const people = arr(p[3], 30).map((raw) => {
+    // Stable ids (p0, p1…) so a transfer key like "p0>p2" means the same on every phone.
+    const people = arr(p[3], 30).map((raw, i) => {
       const a = arr(raw, 2);
-      return { id: uid(), name: str(a[0], 40) || "Friend", color: Math.floor(num(a[1], 0, PERSON_COLORS.length - 1)) };
+      return { id: `p${i}`, name: str(a[0], 40) || "Friend", color: Math.floor(num(a[1], 0, PERSON_COLORS.length - 1)) };
     });
-    const items = arr(p[4], 200).map((raw) => {
+    const items = arr(p[4], 200).map((raw, i) => {
       const a = arr(raw, 4);
       const claims: Record<string, number> = {};
       for (const c of arr(a[3], 30)) {
@@ -82,7 +83,7 @@ export function decodeBill(hash: string): Bill | null {
         if (person) claims[person.id] = Math.floor(num(n, 0, 99));
       }
       return {
-        id: uid(),
+        id: `i${i}`,
         name: str(a[0], 80) || "Item",
         qty: Math.floor(num(a[1], 1, 999)),
         unit: Math.round(num(a[2], 0, MAX_RP)),
@@ -122,4 +123,21 @@ export function decodeBill(hash: string): Bill | null {
 
 export function shareUrl(bill: Bill): string {
   return `${window.location.origin}/s#${encodeBill(bill)}`;
+}
+
+/** Live links carry only a random token: /s#live=<token>. The bill itself is on the server. */
+export const LIVE_TOKEN = /^[A-Za-z0-9_-]{22}$/;
+
+export function liveUrl(token: string): string {
+  return `${window.location.origin}/s#live=${token}`;
+}
+
+/** The link token of the bill's live copy, or the plain link when it isn't live. */
+export function linkFor(bill: Bill): string {
+  return bill.live ? liveUrl(bill.live.token) : shareUrl(bill);
+}
+
+export function liveTokenFromHash(hash: string): string | null {
+  const m = hash.replace(/^#/, "").match(/^live=(.+)$/);
+  return m && LIVE_TOKEN.test(m[1]) ? m[1] : null;
 }

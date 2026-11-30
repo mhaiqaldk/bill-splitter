@@ -41,6 +41,17 @@ export type Bill = {
   note: string;
   /** transfer keys "from>to" marked as paid */
   settled: string[];
+  /** Set once the bill is shared as a live link. Only on the creator's phone; never put in a link. */
+  live?: LiveRef;
+};
+
+export type LiveRef = {
+  /** goes in the share link */
+  token: string;
+  /** lets this phone change the bill; stays here */
+  owner: string;
+  /** fingerprint of the bill as last sent to the server */
+  synced?: string;
 };
 
 export const PERSON_COLORS = [

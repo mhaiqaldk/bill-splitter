@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   // Lets a phone on the same Wi-Fi load the dev server (dev only, ignored in production).
   allowedDevOrigins: ["10.100.11.0"],
   cacheComponents: true,
+  // Tells the browser whether live links are set up (a yes/no only; the keys stay on the server).
+  env: {
+    NEXT_PUBLIC_LIVE_ENABLED: process.env.DATABASE_URL ? "1" : "",
+  },
   partialPrefetching: true,
   async headers() {
     return [

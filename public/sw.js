@@ -2,8 +2,9 @@
 // - Pages: network first, so a new deploy shows up when online; the saved copy is used offline.
 // - Built files (/_next/static, hashed and never changed): saved on first use, then served from the cache.
 // - Icons and other same-origin files: served from the cache and refreshed in the background.
-// - /api/* (the receipt scan) and other sites are never cached.
-const VERSION = "v1";
+// - /api/* (the receipt scan, live bills) and other sites are never cached.
+// - Push: shows "Sari paid you Rp59.483" for live bills, even when the app is closed.
+const VERSION = "v2";
 const PAGES = `patungan-pages-${VERSION}`;
 const STATIC = `patungan-static-${VERSION}`;
 const KEEP = [PAGES, STATIC];
@@ -138,3 +139,39 @@ async function staleWhileRevalidate(req) {
     .catch(() => hit || Response.error());
   return hit || fresh;
 }
+
+// ---- Push notifications (live bills) ----
+self.addEventListener("push", (event) => {
+  let msg = {};
+  try {
+    msg = event.data ? event.data.json() : {};
+  } catch {
+    msg = { body: event.data ? event.data.text() : "" };
+  }
+  const url = typeof msg.url === "string" && msg.url.startsWith("/") ? msg.url : "/";
+  event.waitUntil(
+    self.registration.showNotification(msg.title || "Patungan", {
+      body: msg.body || "Someone marked a payment.",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: msg.tag || undefined,
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      // Reuse an open Patungan window if there is one.
+      for (const w of wins) {
+        if (new URL(w.url).origin === self.location.origin && "focus" in w) {
+          return w.navigate(url).then((nav) => (nav || w).focus()).catch(() => w.focus());
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
+});

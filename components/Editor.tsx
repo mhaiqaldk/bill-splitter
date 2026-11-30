@@ -6,8 +6,10 @@ import { clearCurrentId, getBill, getCurrentId, saveBill, setCurrentId } from "@
 import { billTitle, shortDate, whatsappText } from "@/lib/message";
 import { rp } from "@/lib/money";
 import { sampleBill } from "@/lib/sample";
-import { settle } from "@/lib/settle";
-import { shareUrl } from "@/lib/share";
+import { fingerprint, localKeys, serverKey } from "@/lib/live";
+import { LiveError, createLive, setPaid, updateLive, useLivePoll } from "@/lib/live-client";
+import { settle, transferKey, type Transfer } from "@/lib/settle";
+import { encodeBill, liveUrl, shareUrl } from "@/lib/share";
 import { computeBill } from "@/lib/split";
 import { emptyBill, type Bill } from "@/lib/types";
 import { ArrowIcon, ShareIcon } from "./icons";
@@ -40,6 +42,7 @@ export default function Editor() {
   const [step, setStep] = useState<Step>("receipt");
   const [scanTotal, setScanTotal] = useState<number | null>(null);
   const toast = useToast();
+  const notify = toast.show;
   const math = useMemo(() => computeBill(bill), [bill]);
   const settlement = useMemo(() => settle(bill, math), [bill, math]);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -51,6 +54,88 @@ export default function Editor() {
   }, [bill]);
 
   const update = useCallback((fn: (b: Bill) => Bill) => setBill((b) => ({ ...fn(b), updatedAt: Date.now() })), []);
+
+  // ---- live link: the server copy decides which transfers are paid ----
+  const applyPaid = useCallback(
+    (paid: string[]) =>
+      setBill((b) => {
+        const next = localKeys(b, paid);
+        const same = next.length === b.settled.length && next.every((k) => b.settled.includes(k));
+        return same ? b : { ...b, settled: next };
+      }),
+    [],
+  );
+  const dropLive = useCallback((token: string) => setBill((b) => (b.live?.token === token ? { ...b, live: undefined } : b)), []);
+  const liveToken = bill.live?.token;
+  const { markChanged } = useLivePoll(
+    liveToken,
+    (r) => applyPaid(r.paid),
+    () => liveToken && dropLive(liveToken),
+  );
+
+  // Edits to a live bill reach friends about 1.5 s after you stop typing.
+  useEffect(() => {
+    if (!bill.live) return;
+    const data = encodeBill(bill);
+    const fp = fingerprint(data);
+    if (fp === bill.live.synced) return;
+    const { token, owner } = bill.live;
+    const timer = setTimeout(async () => {
+      try {
+        const r = await updateLive(token, owner, data);
+        markChanged();
+        setBill((b) => (b.live?.token === token ? { ...b, live: { ...b.live, synced: fp } } : b));
+        applyPaid(r.paid);
+      } catch (e) {
+        // Expired or not ours any more: the next share makes a fresh live link.
+        if (e instanceof LiveError && (e.status === 404 || e.status === 403)) dropLive(token);
+      }
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [bill, markChanged, applyPaid, dropLive]);
+
+  /** The live link, made now if needed. Falls back to the simple link when the server can't be reached. */
+  async function ensureLive(): Promise<{ url: string; fresh: boolean; fallback?: string }> {
+    if (bill.live) return { url: liveUrl(bill.live.token), fresh: false };
+    if (!process.env.NEXT_PUBLIC_LIVE_ENABLED) return { url: shareUrl(bill), fresh: false };
+    const data = encodeBill(bill);
+    try {
+      const r = await createLive(data);
+      markChanged();
+      setBill((b) => ({ ...b, live: { token: r.token, owner: r.owner, synced: fingerprint(data) } }));
+      // Carry over anything already stamped LUNAS on this phone.
+      const done = settlement.transfers.filter((t) => bill.settled.includes(transferKey(t)));
+      Promise.all(done.map((t) => setPaid(r.token, serverKey(bill, t)!, true).catch(() => null))).then(() => markChanged());
+      return { url: liveUrl(r.token), fresh: true };
+    } catch (e) {
+      const offline = !navigator.onLine || (e instanceof LiveError && e.status === 0);
+      const notSetUp = e instanceof LiveError && e.code === "LIVE_NOT_CONFIGURED";
+      return {
+        url: shareUrl(bill),
+        fresh: true,
+        fallback: notSetUp
+          ? undefined
+          : offline
+            ? "You're offline, so this is a simple link"
+            : "Couldn't make a live link, so this is a simple link",
+      };
+    }
+  }
+
+  const onPaidChange = useCallback(
+    (t: Transfer, paid: boolean) => {
+      const key = serverKey(bill, t);
+      if (!bill.live || !key) return;
+      markChanged();
+      setPaid(bill.live.token, key, paid)
+        .then((r) => {
+          markChanged();
+          applyPaid(r.paid);
+        })
+        .catch((e) => notify(e instanceof LiveError ? e.message : "Couldn't save that. Try again."));
+    },
+    [bill, markChanged, applyPaid, notify],
+  );
 
   const go = (s: Step) => {
     setStep(s);
@@ -79,23 +164,31 @@ export default function Editor() {
 
   async function share() {
     if (!ready()) return;
-    const url = shareUrl(bill);
+    const { url, fresh, fallback } = await ensureLive();
     const text = whatsappText(bill, math, settlement);
     if (navigator.share) {
       try {
         await navigator.share({ title: billTitle(bill), text, url });
+        if (fallback) toast.show(fallback);
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") return;
+        // Some phones only open the share sheet straight after a tap; the link is ready now.
+        if (fresh && e instanceof DOMException && e.name === "NotAllowedError") {
+          toast.show(fallback ?? "Live link ready. Tap Share again.");
+          return;
+        }
       }
     }
-    toast.show((await copyText(url)) ? "Link copied. Paste it in your group chat." : "Couldn't copy the link");
+    const ok = await copyText(url);
+    toast.show(ok ? (fallback ?? "Link copied. Paste it in your group chat.") : "Couldn't copy the link");
   }
 
   async function copyMessage() {
     if (!ready()) return;
-    const ok = await copyText(whatsappText(bill, math, settlement, shareUrl(bill)));
-    toast.show(ok ? "Message copied, link included" : "Couldn't copy");
+    const { url, fallback } = await ensureLive();
+    const ok = await copyText(whatsappText(bill, math, settlement, url));
+    toast.show(ok ? (fallback ?? "Message copied, link included") : "Couldn't copy");
   }
 
   const idx = STEPS.findIndex((s) => s.key === step);
@@ -182,6 +275,8 @@ export default function Editor() {
               notify={toast.show}
               goSplit={() => go("split")}
               onCopyMessage={copyMessage}
+              liveToken={liveToken}
+              onPaidChange={onPaidChange}
             />
           )}
 
