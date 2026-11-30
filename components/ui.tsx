@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { groupDigits, parseRp } from "@/lib/money";
@@ -192,7 +194,8 @@ export function Sheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Portal to <body>: a card's mask or filter (the torn receipt) would otherwise trap this fixed layer inside it.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal aria-label={title}>
       <button aria-label="Close" className="fade-in absolute inset-0 bg-ink/35" onClick={onClose} />
       <div className="sheet-in relative w-full max-w-md rounded-t-3xl bg-slip p-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
@@ -204,7 +207,8 @@ export function Sheet({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

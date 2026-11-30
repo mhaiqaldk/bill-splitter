@@ -21,7 +21,7 @@
   --color-on-accent: #14171a;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-inter), sans-serif;
+  --font-display: var(--font-archivo), var(--font-inter), sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
@@ -33,6 +33,27 @@ html {
 
 body {
   font-family: var(--font-sans);
+}
+
+/* Paper: white slip with a faint thermal-paper grain */
+.paper {
+  background-color: var(--color-slip);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .32 0 0 0 0 .3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* A torn thermal receipt: zig-zag top and bottom edges cut with a mask.
+   The mask would also cut off a box-shadow, so the shadow sits on a wrapper. */
+.receipt {
+  --tooth: 14px;
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x;
+}
+.receipt-lift {
+  filter: drop-shadow(0 1px 1px rgba(26, 24, 20, 0.08)) drop-shadow(0 14px 18px rgba(26, 24, 20, 0.12));
 }
 
 /* Numbers always line up like a printed receipt */

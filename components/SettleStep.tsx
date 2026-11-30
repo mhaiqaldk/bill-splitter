@@ -91,7 +91,7 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
 
   return (
     <div className="space-y-5">
-      <Slip>
+      <Slip receipt>
         <h2 className="font-display text-xl font-semibold tracking-tight">Each person</h2>
         <ul className="mt-2">
           {math.people.map((s) => {

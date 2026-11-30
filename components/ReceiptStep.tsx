@@ -167,7 +167,7 @@ export function ReceiptStep({ bill, math, update, notify, scanTotal, setScanTota
   const chargeLabel = (name: string, c: Charge) => (c.mode === "pct" && c.value ? `${name} ${c.value}%` : name);
 
   return (
-    <Slip>
+    <Slip receipt>
       {fileInput}
       <div className="mb-2 flex items-center justify-between">
         <span className="num text-[11px] tracking-[0.14em] text-ink-2 uppercase">Items</span>
@@ -352,9 +352,18 @@ export function ReceiptStep({ bill, math, update, notify, scanTotal, setScanTota
   );
 }
 
-export function Slip({ children }: { children: React.ReactNode }) {
+/** A white card. `receipt` turns it into a torn thermal receipt (zig-zag top and bottom),
+ *  used for the cards that list items and amounts. */
+export function Slip({ children, receipt }: { children: React.ReactNode; receipt?: boolean }) {
+  if (receipt) {
+    return (
+      <div className="receipt-lift">
+        <section className="receipt paper px-5 pt-7 pb-8">{children}</section>
+      </div>
+    );
+  }
   return (
-    <section className="rounded-[22px] border border-line/70 bg-slip px-5 py-5 shadow-[0_1px_0_rgba(26,24,20,0.04),0_18px_40px_-24px_rgba(26,24,20,0.28)]">
+    <section className="paper rounded-[22px] border border-line/70 px-5 py-5 shadow-[0_1px_0_rgba(26,24,20,0.04),0_18px_40px_-24px_rgba(26,24,20,0.28)]">
       {children}
     </section>
   );

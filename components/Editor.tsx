@@ -47,6 +47,13 @@ export default function Editor() {
   const settlement = useMemo(() => settle(bill, math), [bill, math]);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => fitHeight(titleRef.current), [bill.title]);
+  // Re-measure when the width changes (rotate, resize) or the heading font finishes loading.
+  useEffect(() => {
+    const refit = () => fitHeight(titleRef.current);
+    window.addEventListener("resize", refit);
+    document.fonts?.ready.then(refit);
+    return () => window.removeEventListener("resize", refit);
+  }, []);
 
   useEffect(() => {
     saveBill(bill);

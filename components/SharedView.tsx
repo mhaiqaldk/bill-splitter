@@ -316,7 +316,7 @@ function SharedBill({ bill, live, liveNote }: { bill: Bill; live?: Live; liveNot
         </Slip>
       )}
 
-      <Slip>
+      <Slip receipt>
         <h2 className="font-display text-xl font-semibold tracking-tight">The receipt</h2>
         <ul className="mt-2">
           {bill.items.map((it) => (
