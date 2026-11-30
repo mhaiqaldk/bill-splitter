@@ -2,7 +2,7 @@
 
 Split a bill by what each person actually had. Scan the receipt, tap who had what, and get the fewest transfers, with tax and service split fairly, in rupiah.
 
-**Live:** https://bill-splitter-kappa-three.vercel.app
+**Live:** https://splitbilz.vercel.app
 
 ![Patungan](app/opengraph-image.png)
 

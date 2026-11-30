@@ -12,7 +12,7 @@ export function pushConfigured(): boolean {
   if (ready !== null) return ready;
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || "https://bill-splitter-kappa-three.vercel.app";
+  const subject = process.env.VAPID_SUBJECT || "https://splitbilz.vercel.app";
   ready = Boolean(pub && priv);
   if (ready) webpush.setVapidDetails(subject, pub!, priv!);
   return ready;

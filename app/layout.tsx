@@ -12,7 +12,7 @@ const description =
 
 export const metadata: Metadata = {
   // Absolute base so the link-preview image URL works in WhatsApp and other apps.
-  metadataBase: new URL("https://bill-splitter-kappa-three.vercel.app"),
+  metadataBase: new URL("https://splitbilz.vercel.app"),
   title: "Patungan · split the bill by what you had",
   description,
   openGraph: {
