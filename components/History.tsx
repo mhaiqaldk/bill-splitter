@@ -40,7 +40,7 @@ export default function History() {
     <div className="mx-auto max-w-[640px] px-5 pb-16">
       <header className="flex h-16 items-center justify-between">
         <Wordmark />
-        <Btn kind="outline" className="!h-9 !px-3.5 !text-sm" onClick={() => router.push("/")}>
+        <Btn kind="outline" className="!px-4" onClick={() => router.push("/")}>
           Back to bill
         </Btn>
       </header>
@@ -66,7 +66,7 @@ export default function History() {
                 <Slip>
                   <button onClick={() => open(b)} className="block w-full text-left">
                     <span className="flex items-baseline gap-3">
-                      <span className="truncate text-lg font-semibold">{billTitle(b)}</span>
+                      <span className="line-clamp-2 text-lg leading-snug font-semibold">{billTitle(b)}</span>
                       <span className="leader" />
                       <span className="num font-semibold">{rp(math.total)}</span>
                     </span>

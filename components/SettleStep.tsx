@@ -119,7 +119,7 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
             <span>
               <span className="num">{rp(math.unclaimedTotal)}</span> of items nobody has yet.
             </span>
-            <Btn kind="ghost" className="!h-7 !px-0" onClick={goSplit}>
+            <Btn kind="ghost" className="-my-2.5 !px-0" onClick={goSplit}>
               Claim them
             </Btn>
           </p>
@@ -136,7 +136,7 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
                 key={p.id}
                 aria-pressed={on}
                 onClick={() => togglePayer(p.id)}
-                className={`flex h-10 items-center gap-2 rounded-full border-2 pr-3.5 pl-2.5 text-[15px] font-medium ${
+                className={`flex h-11 items-center gap-2 rounded-full border-2 pr-3.5 pl-2.5 text-[15px] font-medium ${
                   on ? "border-ink bg-ink text-paper" : "border-line bg-slip"
                 }`}
               >
@@ -224,7 +224,7 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
                         onClick={() => toggleSettled(t)}
                         aria-pressed={done}
                         aria-label={done ? "Mark as not paid" : "Mark as paid"}
-                        className="flex h-10 min-w-[84px] shrink-0 items-center justify-center rounded-full text-sm text-ink-2"
+                        className="-my-0.5 flex h-11 min-w-[84px] shrink-0 items-center justify-center rounded-full text-[15px] text-ink-2"
                       >
                         {done ? (
                           <span className="stamp">LUNAS</span>
@@ -253,7 +253,7 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
                             key={id}
                             aria-pressed={on}
                             onClick={() => setNotifyAs(on ? null : id)}
-                            className={`flex h-9 items-center gap-2 rounded-full border-2 pr-3 pl-2.5 text-sm font-medium ${on ? "border-ink bg-ink text-paper" : "border-line bg-slip"}`}
+                            className={`flex h-11 items-center gap-2 rounded-full border-2 pr-3.5 pl-2.5 text-[15px] font-medium ${on ? "border-ink bg-ink text-paper" : "border-line bg-slip"}`}
                           >
                             <Dot person={p} size={10} />
                             {p.name}
@@ -289,7 +289,7 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
           rows={2}
           className="mt-3 w-full resize-none rounded-xl bg-well px-3 py-2.5 outline-none"
         />
-        <p className="mt-1 text-xs text-ink-2">This goes in the share link, so friends can copy it.</p>
+        <p className="mt-1 text-sm text-ink-2">This goes in the share link, so friends can copy it.</p>
 
         <input ref={qrisRef} type="file" accept="image/*" className="hidden" onChange={(e) => onQris(e.target.files?.[0])} />
         <div className="mt-4 flex items-center gap-3">
@@ -316,10 +316,10 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
             </>
           ) : (
             <>
-              <Btn kind="outline" className="!h-10 !text-sm" onClick={() => qrisRef.current?.click()}>
+              <Btn kind="outline" className="shrink-0" onClick={() => qrisRef.current?.click()}>
                 Add QRIS photo
               </Btn>
-              <p className="flex-1 text-xs text-ink-2">Kept on this phone only, not in the link.</p>
+              <p className="flex-1 text-sm text-ink-2">Kept on this phone only, not in the link.</p>
             </>
           )}
         </div>
@@ -329,7 +329,7 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
         <Btn kind="outline" className="w-full max-w-[320px]" onClick={onCopyMessage}>
           Copy WhatsApp message
         </Btn>
-        <p className="text-center text-xs text-ink-2">Anyone with the link can see the names and amounts.</p>
+        <p className="text-center text-sm text-ink-2">Anyone with the link can see the names and amounts.</p>
       </div>
 
       <Sheet open={qrisOpen} onClose={() => setQrisOpen(false)} title="Scan to pay">
@@ -352,7 +352,7 @@ function Who({ p }: { p?: Person }) {
 
 export function Breakdown({ share, taxLabel = "Tax" }: { share: PersonShare; taxLabel?: string }) {
   return (
-    <div className="fade-in mb-3 ml-6 space-y-1 text-sm text-ink-2">
+    <div className="fade-in mb-3 ml-6 space-y-1 text-[15px] text-ink-2">
       {share.items.map((it) => (
         <div key={it.itemId} className="flex items-baseline">
           <span className="truncate">

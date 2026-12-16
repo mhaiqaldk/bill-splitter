@@ -209,11 +209,11 @@ export default function Editor() {
     <div className="mx-auto max-w-[1060px] px-5 pb-40 lg:pb-20">
       <header className="flex h-16 items-center justify-between">
         <Wordmark />
-        <nav className="flex items-center gap-1 text-sm">
-          <Link href="/history" className="flex h-9 items-center rounded-full px-3 text-ink-2">
+        <nav className="flex items-center gap-1 text-[15px]">
+          <Link href="/history" className="flex h-11 items-center rounded-full px-3 text-ink-2">
             History
           </Link>
-          <button onClick={newBill} className="h-9 rounded-full border-[1.5px] border-ink px-3.5 font-medium">
+          <button onClick={newBill} className="h-11 rounded-full border-[1.5px] border-ink px-4 font-medium">
             New bill
           </button>
         </nav>
@@ -241,17 +241,17 @@ export default function Editor() {
             </p>
           </div>
 
-          <ol className="mb-5 grid grid-cols-3 gap-1 border-b border-line" aria-label="Steps">
+          <ol className="mb-5 grid grid-cols-[1fr_1.3fr_1fr] gap-1 border-b border-line" aria-label="Steps">
             {STEPS.map((s, i) => (
               <li key={s.key}>
                 <button
                   onClick={() => go(s.key)}
                   aria-current={s.key === step ? "step" : undefined}
-                  className={`-mb-px flex h-11 w-full items-center gap-1.5 border-b-2 text-left text-[13px] sm:text-sm ${
+                  className={`-mb-px flex h-11 w-full items-center gap-1.5 border-b-2 text-left text-sm sm:text-[15px] ${
                     s.key === step ? "border-brand font-semibold" : "border-transparent text-ink-2"
                   }`}
                 >
-                  <span className="num text-[11px]">{i + 1}</span>
+                  <span className="num text-xs">{i + 1}</span>
                   <span className="truncate">{s.label}</span>
                 </button>
               </li>

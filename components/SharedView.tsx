@@ -84,7 +84,13 @@ function LiveShared({ token }: { token: string }) {
     if (status === "offline") {
       return <Problem title="You're offline" text="This bill lives online. Open the link again when you're connected." />;
     }
-    return <Shell>{null}</Shell>;
+    return (
+      <Shell>
+        <p className="fade-in pt-10 text-center text-ink-2" role="status">
+          Opening the bill…
+        </p>
+      </Shell>
+    );
   }
   return (
     <SharedBill
@@ -163,7 +169,7 @@ function SharedBill({ bill, live, liveNote }: { bill: Bill; live?: Live; liveNot
                 key={p.id}
                 aria-pressed={on}
                 onClick={() => setMe(on ? null : p.id)}
-                className={`flex h-10 items-center gap-2 rounded-full border-2 pr-3.5 pl-2.5 text-[15px] font-medium ${on ? "" : "border-line bg-slip"}`}
+                className={`flex h-11 items-center gap-2 rounded-full border-2 pr-3.5 pl-2.5 text-[15px] font-medium ${on ? "" : "border-line bg-slip"}`}
                 style={on ? { borderColor: colorOf(p), background: `${colorOf(p)}14` } : undefined}
               >
                 <Dot person={p} size={12} />
@@ -172,13 +178,6 @@ function SharedBill({ bill, live, liveNote }: { bill: Bill; live?: Live; liveNot
             );
           })}
         </div>
-
-        {mine && (
-          <div className="fade-in mt-5 border-t-[1.5px] border-dashed border-line pt-4">
-            <p className="mb-1 text-sm font-medium">What you had</p>
-            <Breakdown share={mine} taxLabel={bill.tax.label} />
-          </div>
-        )}
       </Slip>
 
       {mine && (
@@ -273,13 +272,23 @@ function SharedBill({ bill, live, liveNote }: { bill: Bill; live?: Live; liveNot
         </BrandCard>
       )}
 
+      {/* After "You pay", so the amount and the button sit on the first screen. */}
+      {mine && (
+        <Slip>
+          <h2 className="font-display text-xl font-semibold tracking-tight">What you had</h2>
+          <div className="mt-3 -ml-6">
+            <Breakdown share={mine} taxLabel={bill.tax.label} />
+          </div>
+        </Slip>
+      )}
+
       {!mine && bill.note.trim() && (
         <Slip>
           <h2 className="font-display text-xl font-semibold tracking-tight">Where to pay</h2>
           <p className="mt-2 break-words whitespace-pre-wrap">{bill.note}</p>
           <Btn
             kind="outline"
-            className="mt-3 !h-10 !text-sm"
+            className="mt-3"
             onClick={async () => toast.show((await copyText(bill.note)) ? "Copied" : "Couldn't copy")}
           >
             Copy
@@ -337,7 +346,7 @@ function SharedBill({ bill, live, liveNote }: { bill: Bill; live?: Live; liveNot
             </li>
           ))}
         </ul>
-        <div className="mt-3 space-y-1 border-t-[1.5px] border-dashed border-line pt-3 text-sm text-ink-2">
+        <div className="mt-3 space-y-1 border-t-[1.5px] border-dashed border-line pt-3 text-[15px] text-ink-2">
           <Row label="Subtotal" value={rp(math.subtotal)} />
           {math.discount > 0 && <Row label="Discount" value={`−${rp(math.discount)}`} />}
           {math.service > 0 && <Row label="Service" value={rp(math.service)} />}

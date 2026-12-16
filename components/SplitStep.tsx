@@ -112,8 +112,8 @@ export function SplitStep({ bill, math, update, notify }: Props) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => setActive(on ? null : p.id)}
-                  className={`flex h-10 items-center gap-2 rounded-full border-2 pr-3.5 pl-2.5 text-[15px] font-medium transition ${
-                    on ? "pr-9" : "border-line bg-slip"
+                  className={`flex h-11 items-center gap-2 rounded-full border-2 pr-3.5 pl-2.5 text-[15px] font-medium transition ${
+                    on ? "pr-11" : "border-line bg-slip"
                   }`}
                   style={on ? { borderColor: colorOf(p), background: `${colorOf(p)}14` } : undefined}
                 >
@@ -124,7 +124,7 @@ export function SplitStep({ bill, math, update, notify }: Props) {
                   <button
                     aria-label={`Remove ${p.name}`}
                     onClick={() => removePerson(p.id)}
-                    className="absolute top-1/2 right-1 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-2"
+                    className="absolute top-1/2 right-0 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-2"
                   >
                     <XIcon />
                   </button>
@@ -199,18 +199,18 @@ export function SplitStep({ bill, math, update, notify }: Props) {
                       <span className="leader" />
                       <span className="num shrink-0">{rp(lineTotal(it))}</span>
                     </span>
-                    <span className="mt-1.5 flex min-h-5 flex-wrap gap-1 pr-20">
+                    <span className="mt-1.5 flex min-h-5 flex-wrap gap-1 pr-24">
                       {claimers.length ? (
                         claimers.map((p) => <Badge key={p.id} person={p} portions={it.claims[p.id]} />)
                       ) : (
-                        <span className="text-xs text-ink-2">nobody yet</span>
+                        <span className="text-sm text-ink-2">nobody yet</span>
                       )}
                     </span>
                   </button>
                   {canPortion && (
                     <button
                       onClick={() => setPortionsFor(it.id)}
-                      className="absolute right-0 bottom-2 h-8 rounded-full px-2 text-xs text-ink-2 underline decoration-line underline-offset-4"
+                      className="absolute right-0 bottom-0.5 -mr-2 h-11 rounded-full px-2 text-sm text-ink-2 underline decoration-line underline-offset-4"
                     >
                       Portions
                     </button>

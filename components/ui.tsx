@@ -40,7 +40,7 @@ export function Badge({ person, portions }: { person: Person; portions?: number 
 
 export function Wordmark() {
   return (
-    <Link href="/" className="font-display text-[22px] font-extrabold tracking-[-0.04em]">
+    <Link href="/" className="font-display flex h-11 items-center text-[22px] font-extrabold tracking-[-0.04em]">
       patungan<span className="text-ink-3">.</span>
     </Link>
   );
@@ -68,7 +68,7 @@ export function Btn({
   const kinds = {
     solid: "bg-accent text-on-accent h-12 px-6 text-[15px] font-bold shadow-[0_6px_18px_-8px_rgba(0,0,0,0.45)]",
     outline: "border-[1.5px] border-current h-11 px-5 text-[15px]",
-    ghost: "h-9 px-3 text-sm opacity-80 underline decoration-current/30 underline-offset-4",
+    ghost: "h-11 px-3 text-[15px] opacity-80 underline decoration-current/30 underline-offset-4",
   };
   return (
     <button type={type} onClick={onClick} disabled={disabled} className={`${base} ${kinds[kind]} ${className}`} {...rest}>
@@ -130,17 +130,17 @@ export function Stepper({
       <button
         type="button"
         aria-label={`Less ${label}`}
-        className="h-9 w-9 rounded-full text-lg disabled:opacity-30"
+        className="h-11 w-11 rounded-full text-lg disabled:opacity-30"
         disabled={value <= min}
         onClick={() => onChange(Math.max(min, value - 1))}
       >
         −
       </button>
-      <span className="num w-6 text-center text-sm">{value}</span>
+      <span className="num w-6 text-center text-[15px]">{value}</span>
       <button
         type="button"
         aria-label={`More ${label}`}
-        className="h-9 w-9 rounded-full text-lg disabled:opacity-30"
+        className="h-11 w-11 rounded-full text-lg disabled:opacity-30"
         disabled={value >= max}
         onClick={() => onChange(Math.min(max, value + 1))}
       >
@@ -166,7 +166,7 @@ export function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`h-9 rounded-full border-[1.5px] px-3.5 text-sm font-medium transition ${
+      className={`h-11 rounded-full border-[1.5px] px-4 text-[15px] font-medium transition ${
         active ? "border-ink bg-ink text-paper" : "border-line bg-slip text-ink"
       } ${className}`}
     >
@@ -201,7 +201,7 @@ export function Sheet({
       <div className="sheet-in relative w-full max-w-md rounded-t-3xl bg-slip p-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-xl font-semibold tracking-tight">{title}</h2>
-          <button onClick={onClose} className="h-9 rounded-full px-3 text-sm text-ink-2" aria-label="Close">
+          <button onClick={onClose} className="-mr-2 h-11 rounded-full px-3 text-[15px] font-medium text-ink-2" aria-label="Close">
             Done
           </button>
         </div>
@@ -225,7 +225,7 @@ export function useToast() {
       role="status"
       className="fade-in pointer-events-none fixed inset-x-0 bottom-28 z-[60] flex justify-center px-4 lg:bottom-8"
     >
-      <span className="rounded-full bg-ink px-4 py-2.5 text-sm text-paper shadow-lg">{msg}</span>
+      <span className="rounded-full bg-ink px-4 py-2.5 text-[15px] text-paper shadow-lg">{msg}</span>
     </div>
   ) : null;
   return { show, node };

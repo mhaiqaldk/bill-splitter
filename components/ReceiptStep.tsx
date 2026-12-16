@@ -173,7 +173,7 @@ export function ReceiptStep({ bill, math, update, notify, scanTotal, setScanTota
         <span className="num text-[11px] tracking-[0.14em] text-ink-2 uppercase">Items</span>
         <button
           onClick={() => fileRef.current?.click()}
-          className="flex h-9 items-center gap-1.5 rounded-full px-2 text-sm text-ink-2"
+          className="-mr-2 flex h-11 items-center gap-1.5 rounded-full px-2 text-[15px] text-ink-2"
         >
           <CameraIcon /> {hasItems ? "Scan more" : "Scan"}
         </button>
@@ -203,7 +203,7 @@ export function ReceiptStep({ bill, math, update, notify, scanTotal, setScanTota
               </div>
               <div className="mt-2 flex items-center justify-between">
                 <button
-                  className="h-9 px-2 text-sm text-stamp"
+                  className="h-11 px-2 text-[15px] text-stamp"
                   onClick={() => {
                     update((b) => ({ ...b, items: b.items.filter((x) => x.id !== it.id) }));
                     setEditing(null);
@@ -216,7 +216,7 @@ export function ReceiptStep({ bill, math, update, notify, scanTotal, setScanTota
                   {it.qty > 1 ? `${it.qty} × ${rp(it.unit)} = ` : ""}
                   {rp(lineTotal(it))}
                 </span>
-                <Btn kind="outline" className="!h-9 !px-4 !text-sm" onClick={() => {
+                <Btn kind="outline" className="!px-5" onClick={() => {
                   if (!it.name.trim()) editItem(it.id, { name: "Item" });
                   setEditing(null);
                 }}>
@@ -295,7 +295,7 @@ export function ReceiptStep({ bill, math, update, notify, scanTotal, setScanTota
                 The receipt says <span className="num text-ink">{rp(scanTotal)}</span>. Check the items and extras until it
                 matches.
               </span>
-              <button aria-label="Hide this note" className="h-6 w-6 shrink-0" onClick={() => setScanTotal(null)}>
+              <button aria-label="Hide this note" className="-my-2.5 -mr-2.5 flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setScanTotal(null)}>
                 <XIcon />
               </button>
             </p>
@@ -378,7 +378,7 @@ function Line({ label, value, onClick, empty }: { label: string; value: string; 
     </>
   );
   return onClick ? (
-    <button onClick={onClick} className="flex w-full items-baseline py-1.5 text-left text-ink-2">
+    <button onClick={onClick} className="flex min-h-11 w-full items-baseline py-[11px] text-left text-ink-2">
       {inner}
     </button>
   ) : (
@@ -426,7 +426,7 @@ function ChargeEditor({
               type="button"
               aria-pressed={value.mode === m}
               onClick={() => onChange({ mode: m, value: 0 })}
-              className={`h-9 rounded-full px-3.5 text-sm font-medium ${value.mode === m ? "bg-ink text-paper" : "text-ink-2"}`}
+              className={`h-11 rounded-full px-4 text-[15px] font-medium ${value.mode === m ? "bg-ink text-paper" : "text-ink-2"}`}
             >
               {m === "amount" ? "Rp" : "%"}
             </button>

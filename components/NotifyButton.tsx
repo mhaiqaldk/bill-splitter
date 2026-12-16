@@ -90,7 +90,7 @@ export function NotifyButton({
       <p className="flex flex-wrap items-center gap-x-2 text-sm">
         <BellIcon />
         <span>You&apos;ll get a ping when friends pay.</span>
-        <Btn kind="ghost" className="!h-8 !px-0" onClick={turnOff}>
+        <Btn kind="ghost" className="!px-0" onClick={turnOff}>
           Turn off
         </Btn>
       </p>
@@ -112,10 +112,10 @@ export function NotifyButton({
   }
   return (
     <div>
-      <Btn kind="outline" className="!h-10 !text-sm" onClick={turnOn} disabled={state === "busy" || state === "dev"}>
+      <Btn kind="outline" onClick={turnOn} disabled={state === "busy" || state === "dev"}>
         <BellIcon /> {state === "busy" ? "Turning on…" : "Notify me when friends pay"}
       </Btn>
-      {state === "dev" && <p className="mt-1 text-xs opacity-70">Notifications work in the built app.</p>}
+      {state === "dev" && <p className="mt-1 text-sm opacity-70">Notifications work in the built app.</p>}
     </div>
   );
 }
