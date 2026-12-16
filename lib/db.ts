@@ -25,6 +25,8 @@ export function sql(): postgres.Sql {
     throw new ApiError(503, "LIVE_NOT_CONFIGURED", "Live links aren't set up yet. A simple link still works.");
   }
   // Supabase's transaction pooler (port 6543) doesn't support prepared statements.
+  // A slow query can't wedge the pool: the patungan_app role has statement_timeout = 8s
+  // (supabase/migrations/0001), which works through the pooler.
   client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 8, ssl: "require" });
   return client;
 }

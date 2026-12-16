@@ -65,7 +65,7 @@ The link token goes in `Authorization: Bearer <token>`, never in the URL. Bodies
 
 | Method | Route | Body | Returns |
 | --- | --- | --- | --- |
-| `POST` | `/api/live` | `{ data }` (packed bill, as in a simple link) | `{ token, owner }` (201) |
+| `POST` | `/api/live` | `{ data, paid? }` (packed bill, as in a simple link; `paid` = keys already marked on the phone) | `{ token, owner }` (201) |
 | `GET` | `/api/live` | | `{ data, paid: ["0>2", …] }` |
 | `PUT` | `/api/live` | `{ owner, data }` | `{ paid }`; drops paid marks for transfers that no longer exist |
 | `POST` | `/api/live/paid` | `{ key: "0>2", paid: true }` | `{ paid }`; sends the push messages |

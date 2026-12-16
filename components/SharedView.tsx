@@ -84,6 +84,9 @@ function LiveShared({ token }: { token: string }) {
     if (status === "offline") {
       return <Problem title="You're offline" text="This bill lives online. Open the link again when you're connected." />;
     }
+    if (status === "error") {
+      return <Problem title="Can't open the bill right now" text="The server isn't answering. This page keeps trying on its own." />;
+    }
     return (
       <Shell>
         <p className="fade-in pt-10 text-center text-ink-2" role="status">
@@ -96,7 +99,13 @@ function LiveShared({ token }: { token: string }) {
     <SharedBill
       bill={state.bill}
       live={{ token, paid: state.paid, toggle }}
-      liveNote={status === "offline" ? "You're offline. Paid marks will update when you're back." : writeError}
+      liveNote={
+        status === "offline"
+          ? "You're offline. Paid marks will update when you're back."
+          : status === "error"
+            ? "Can't reach the server right now. Paid marks will update when it's back."
+            : writeError
+      }
     />
   );
 }

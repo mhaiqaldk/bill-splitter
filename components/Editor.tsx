@@ -106,16 +106,18 @@ export default function Editor() {
     if (bill.live) return { url: liveUrl(bill.live.token), fresh: false };
     if (!process.env.NEXT_PUBLIC_LIVE_ENABLED) return { url: shareUrl(bill), fresh: false };
     const data = encodeBill(bill);
+    // Anything already stamped LUNAS on this phone goes in the same request, so it can't get lost.
+    const paid = settlement.transfers
+      .filter((t) => bill.settled.includes(transferKey(t)))
+      .map((t) => serverKey(bill, t))
+      .filter((k): k is string => !!k);
     try {
-      const r = await createLive(data);
+      const r = await createLive(data, paid);
       markChanged();
       setBill((b) => ({ ...b, live: { token: r.token, owner: r.owner, synced: fingerprint(data) } }));
-      // Carry over anything already stamped LUNAS on this phone.
-      const done = settlement.transfers.filter((t) => bill.settled.includes(transferKey(t)));
-      Promise.all(done.map((t) => setPaid(r.token, serverKey(bill, t)!, true).catch(() => null))).then(() => markChanged());
       return { url: liveUrl(r.token), fresh: true };
     } catch (e) {
-      const offline = !navigator.onLine || (e instanceof LiveError && e.status === 0);
+      const offline = !navigator.onLine || (e instanceof LiveError && e.code === "OFFLINE");
       const notSetUp = e instanceof LiveError && e.code === "LIVE_NOT_CONFIGURED";
       return {
         url: shareUrl(bill),

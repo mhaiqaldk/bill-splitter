@@ -14,29 +14,39 @@ export class LiveError extends Error {
   }
 }
 
+/** Give up on a request after this long, so a stuck server shows an error instead of hanging. */
+const TIMEOUT_MS = 10_000;
+
 async function call<T>(method: string, path: string, token: string | null, body?: unknown): Promise<T> {
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
   let res: Response;
+  let json: { success?: boolean; error?: string; code?: string } | null;
   try {
     res = await fetch(`/api/live${path}`, {
       method,
       cache: "no-store",
+      signal,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
     });
+    json = await res.json().catch((e) => {
+      if (signal.aborted) throw e;
+      return null;
+    });
   } catch {
+    if (signal.aborted) throw new LiveError(0, "TIMEOUT", "The server is taking too long. Try again in a minute.");
     throw new LiveError(0, "OFFLINE", "You're offline.");
   }
-  const json = (await res.json().catch(() => null)) as { success?: boolean; error?: string; code?: string } | null;
   if (!res.ok || !json?.success) {
     throw new LiveError(res.status, json?.code ?? "INTERNAL", json?.error ?? "Something went wrong. Try again.");
   }
   return json as T;
 }
 
-export const createLive = (data: string) => call<LiveCreated>("POST", "", null, { data });
+export const createLive = (data: string, paid: string[] = []) => call<LiveCreated>("POST", "", null, { data, paid });
 export const getLive = (token: string) => call<LiveGet>("GET", "", token);
 export const updateLive = (token: string, owner: string, data: string) =>
   call<{ paid: string[] }>("PUT", "", token, { owner, data });
@@ -47,7 +57,8 @@ export const subscribePush = (token: string, personIndex: number, subscription: 
 export const unsubscribePush = (token: string, endpoint: string) =>
   call<object>("DELETE", "/push", token, { endpoint });
 
-export type LiveStatus = "loading" | "ok" | "offline" | "gone";
+/** offline = no network; error = the server failed or took too long (polling keeps retrying). */
+export type LiveStatus = "loading" | "ok" | "offline" | "error" | "gone";
 
 /**
  * Keeps a live bill fresh: loads now, every 15 s while the page is visible, and
@@ -70,8 +81,11 @@ export function useLivePoll(token: string | null | undefined, onData: (r: LiveGe
   useEffect(() => {
     if (!token) return;
     let stopped = false;
+    let busy = false;
     async function load() {
-      if (document.visibilityState !== "visible") return;
+      // One request at a time: a slow server shouldn't pile up more requests.
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
       const started = Date.now();
       try {
         const r = await getLive(token!);
@@ -81,8 +95,11 @@ export function useLivePoll(token: string | null | undefined, onData: (r: LiveGe
       } catch (e) {
         if (stopped) return;
         const isGone = e instanceof LiveError && e.status === 404;
-        setStatus(isGone ? "gone" : "offline");
+        const offline = !navigator.onLine || (e instanceof LiveError && e.code === "OFFLINE");
+        setStatus(isGone ? "gone" : offline ? "offline" : "error");
         if (isGone) gone.current?.();
+      } finally {
+        busy = false;
       }
     }
     load();

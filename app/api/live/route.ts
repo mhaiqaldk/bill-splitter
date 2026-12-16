@@ -12,17 +12,30 @@ import {
 } from "@/lib/live-server";
 import { sql } from "@/lib/db";
 
-/** Create a live bill. Returns the link token and the owner token (kept on the creator's phone). */
+/**
+ * Create a live bill. Returns the link token and the owner token (kept on the creator's phone).
+ * `paid` carries marks already stamped LUNAS on that phone, saved together with the bill
+ * so they can't get lost between two requests.
+ */
 export async function POST(req: Request) {
   try {
     const body = await readJson(req);
-    parseBill(body.data);
+    const transfers = transfersOf(parseBill(body.data));
+    const paid = [...new Set(Array.isArray(body.paid) ? body.paid : [])].filter(
+      (k): k is string => typeof k === "string" && transfers.has(k),
+    );
     limit("live-create", clientIp(req), 20);
     const token = newToken();
     const owner = newToken();
+    const id = hashToken(token);
     // Tidy up expired bills now and then; their payments and subscriptions go with them.
     await sql()`delete from live_bills where expires_at < now()`;
-    await sql()`insert into live_bills (id, owner_hash, data) values (${hashToken(token)}, ${hashToken(owner)}, ${body.data as string})`;
+    await sql().begin(async (tx) => {
+      const allPaid = paid.length > 0 && paid.length === transfers.size;
+      await tx`insert into live_bills (id, owner_hash, data, all_paid_notified)
+        values (${id}, ${hashToken(owner)}, ${body.data as string}, ${allPaid})`;
+      if (paid.length) await tx`insert into live_payments ${tx(paid.map((k) => ({ bill_id: id, transfer_key: k })))}`;
+    });
     return Response.json({ success: true, token, owner }, { status: 201, headers: noStore });
   } catch (e) {
     return errorResponse(e, "live:create");
