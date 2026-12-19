@@ -1,10 +1,8 @@
 import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { ApiError } from "./api";
-import { serverKey } from "./live";
-import { settle, type Transfer } from "./settle";
 import { LIVE_TOKEN, decodeBill } from "./share";
-import { computeBill } from "./split";
+import type postgres from "postgres";
 import { sql } from "./db";
 import type { Bill } from "./types";
 
@@ -27,10 +25,16 @@ export function bearer(req: Request): string {
 
 export type LiveRow = { id: string; owner_hash: string; data: string; all_paid_notified: boolean };
 
-export async function loadBill(token: string): Promise<LiveRow> {
-  const [row] = await sql()<LiveRow[]>`
-    select id, owner_hash, data, all_paid_notified from live_bills
-    where id = ${hashToken(token)} and expires_at > now()`;
+/** Inside a transaction (`tx`) the bill is locked, so an edit and an "I've paid" tap can't cross. */
+export async function loadBill(token: string, tx?: postgres.TransactionSql): Promise<LiveRow> {
+  const id = hashToken(token);
+  const [row] = tx
+    ? await tx<LiveRow[]>`
+        select id, owner_hash, data, all_paid_notified from live_bills
+        where id = ${id} and expires_at > now() for update`
+    : await sql()<LiveRow[]>`
+        select id, owner_hash, data, all_paid_notified from live_bills
+        where id = ${id} and expires_at > now()`;
   if (!row) throw notFound();
   return row;
 }
@@ -54,18 +58,8 @@ export function parseBill(data: unknown): Bill {
   return bill;
 }
 
-/** Current transfers keyed the server way ("0>2"), computed here, never taken from a phone. */
-export function transfersOf(bill: Bill): Map<string, Transfer> {
-  const out = new Map<string, Transfer>();
-  for (const t of settle(bill, computeBill(bill)).transfers) {
-    const key = serverKey(bill, t);
-    if (key) out.set(key, t);
-  }
-  return out;
-}
-
-export async function paidKeys(billId: string): Promise<string[]> {
-  const rows = await sql()<{ transfer_key: string }[]>`select transfer_key from live_payments where bill_id = ${billId}`;
+export async function paidKeys(billId: string, db: postgres.Sql | postgres.TransactionSql = sql()): Promise<string[]> {
+  const rows = await db<{ transfer_key: string }[]>`select transfer_key from live_payments where bill_id = ${billId}`;
   return rows.map((r) => r.transfer_key);
 }
 

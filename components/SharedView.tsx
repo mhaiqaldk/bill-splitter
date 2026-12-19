@@ -62,7 +62,7 @@ function LiveShared({ token }: { token: string }) {
       const local = transferKey(t);
       markChanged();
       setState((s) => s && { ...s, paid: paid ? [...s.paid, local] : s.paid.filter((k) => k !== local) });
-      setPaid(token, key, paid)
+      setPaid(token, key, paid, t.amount)
         .then((r) => {
           markChanged();
           setState((s) => s && { ...s, paid: localKeys(s.bill, r.paid) });
@@ -79,7 +79,7 @@ function LiveShared({ token }: { token: string }) {
 
   if (!state) {
     if (status === "gone") {
-      return <Problem title="This bill isn't here any more" text="Live bills are kept for 90 days. Ask for the link again." />;
+      return <Problem title="This bill isn't here any more" text="It was deleted, or it's older than 90 days. Ask whoever shared it." />;
     }
     if (status === "offline") {
       return <Problem title="You're offline" text="This bill lives online. Open the link again when you're connected." />;
@@ -132,14 +132,14 @@ const meKey = (token: string) => `patungan_me:${token.slice(0, 10)}`;
 function SharedBill({ bill, live, liveNote }: { bill: Bill; live?: Live; liveNote?: string | null }) {
   const router = useRouter();
   // On a live bill, remember who you are on this phone so coming back is one step shorter.
-  const [me, setMeState] = useState<string | null>(() => {
-    const saved = live ? localStorage.getItem(meKey(live.token)) : null;
-    return saved && bill.people.some((p) => p.id === saved) ? saved : null;
-  });
+  // Kept by name: ids are positions, and those shift when someone is removed from the bill.
+  const [myName, setMyName] = useState<string | null>(() => (live ? localStorage.getItem(meKey(live.token)) : null));
+  const me = bill.people.find((p) => p.name === myName)?.id ?? null;
   const setMe = (id: string | null) => {
-    setMeState(id);
+    const name = bill.people.find((p) => p.id === id)?.name ?? null;
+    setMyName(name);
     if (!live) return;
-    if (id) localStorage.setItem(meKey(live.token), id);
+    if (name) localStorage.setItem(meKey(live.token), name);
     else localStorage.removeItem(meKey(live.token));
   };
   const toast = useToast();

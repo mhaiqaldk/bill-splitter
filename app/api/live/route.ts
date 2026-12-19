@@ -8,8 +8,8 @@ import {
   noStore,
   paidKeys,
   parseBill,
-  transfersOf,
 } from "@/lib/live-server";
+import { carryPaid, movedPeople, transfersOf } from "@/lib/live";
 import { sql } from "@/lib/db";
 
 /**
@@ -19,12 +19,12 @@ import { sql } from "@/lib/db";
  */
 export async function POST(req: Request) {
   try {
+    limit("live-create", clientIp(req), 20);
     const body = await readJson(req);
     const transfers = transfersOf(parseBill(body.data));
     const paid = [...new Set(Array.isArray(body.paid) ? body.paid : [])].filter(
       (k): k is string => typeof k === "string" && transfers.has(k),
     );
-    limit("live-create", clientIp(req), 20);
     const token = newToken();
     const owner = newToken();
     const id = hashToken(token);
@@ -54,22 +54,61 @@ export async function GET(req: Request) {
   }
 }
 
-/** The creator updates the bill. Paid marks for transfers that no longer exist are dropped. */
+/**
+ * The creator updates the bill. A paid mark stays only if the same two people
+ * still owe exactly that amount; notifications follow the person, not the position.
+ */
 export async function PUT(req: Request) {
   try {
     const token = bearer(req);
-    const body = await readJson(req);
     limit("live-update", clientIp(req), 120);
-    const row = await loadBill(token);
-    checkOwner(row, body.owner);
-    const bill = parseBill(body.data);
-    await sql()`update live_bills set data = ${body.data as string}, updated_at = now() where id = ${row.id}`;
+    const body = await readJson(req);
+    const paid = await sql().begin(async (tx) => {
+      const row = await loadBill(token, tx);
+      checkOwner(row, body.owner);
+      const before = parseBill(row.data);
+      const after = parseBill(body.data);
+      const keep = carryPaid(before, after, await paidKeys(row.id, tx));
+      const allPaid = keep.length > 0 && keep.length === transfersOf(after).size;
 
-    const current = transfersOf(bill);
-    const stale = (await paidKeys(row.id)).filter((k) => !current.has(k));
-    if (stale.length) await sql()`delete from live_payments where bill_id = ${row.id} and transfer_key in ${sql()(stale)}`;
-    return Response.json({ success: true, paid: await paidKeys(row.id) }, { headers: noStore });
+      await tx`update live_bills set data = ${body.data as string}, updated_at = now(),
+        all_paid_notified = ${row.all_paid_notified && allPaid} where id = ${row.id}`;
+      await tx`delete from live_payments where bill_id = ${row.id}`;
+      if (keep.length) {
+        await tx`insert into live_payments ${tx(keep.map((k) => ({ bill_id: row.id, transfer_key: k })))}`;
+      }
+
+      const moved = movedPeople(before, after);
+      if (before.people.some((_, i) => moved.get(i) !== i)) {
+        const subs = await tx<{ person_index: number; endpoint: string; p256dh: string; auth: string }[]>`
+          delete from push_subscriptions where bill_id = ${row.id} returning person_index, endpoint, p256dh, auth`;
+        const next = subs.flatMap((s) => {
+          const i = moved.get(s.person_index);
+          return i === undefined
+            ? []
+            : [{ bill_id: row.id, person_index: i, endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }];
+        });
+        if (next.length) await tx`insert into push_subscriptions ${tx(next)}`;
+      }
+      return keep;
+    });
+    return Response.json({ success: true, paid }, { headers: noStore });
   } catch (e) {
     return errorResponse(e, "live:update");
+  }
+}
+
+/** The creator takes the bill offline for good. Payments and subscriptions go with it. */
+export async function DELETE(req: Request) {
+  try {
+    const token = bearer(req);
+    limit("live-update", clientIp(req), 120);
+    const body = await readJson(req, 2_000);
+    const row = await loadBill(token);
+    checkOwner(row, body.owner);
+    await sql()`delete from live_bills where id = ${row.id}`;
+    return Response.json({ success: true }, { headers: noStore });
+  } catch (e) {
+    return errorResponse(e, "live:delete");
   }
 }

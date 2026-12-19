@@ -50,6 +50,61 @@ export function encodeBill(bill: Bill): string {
 
 // ---- decoding: the link is untrusted input, so check every field ----
 
+/** Far more than 30 people and 200 items need. */
+const MAX_UNPACKED = 200_000;
+const URI_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$";
+
+/**
+ * A tiny packed text can unpack to 100 MB. lz-string has no size limit, so this
+ * walks the packed text first and adds up only the lengths, without building anything.
+ */
+export function unpacksWithin(packed: string, max = MAX_UNPACKED): boolean {
+  let pos = 0;
+  let bit = 0;
+  const read = (n: number) => {
+    let v = 0;
+    for (let i = 0; i < n; i++) {
+      const c = pos < packed.length ? URI_CHARS.indexOf(packed[pos] === " " ? "+" : packed[pos]) : 0;
+      if ((c >> (5 - bit)) & 1) v += 2 ** i;
+      if (++bit === 6) {
+        bit = 0;
+        pos++;
+      }
+    }
+    return v;
+  };
+  const first = read(2);
+  if (first === 2) return true;
+  if (first === 3) return false; // not a real start code, and lz-string would read on regardless
+  read(first === 1 ? 16 : 8);
+  const lengths = [0, 0, 0, 1]; // the first three codes are instructions, not text
+  let bits = 3;
+  let room = 4;
+  let last = 1;
+  let total = 1;
+  const grow = () => {
+    if (--room === 0) room = 2 ** bits++;
+  };
+  while (pos < packed.length) {
+    let code = read(bits);
+    if (code === 2) return true;
+    if (code < 2) {
+      read(code === 1 ? 16 : 8);
+      code = lengths.push(1) - 1;
+      grow();
+    }
+    if (code > lengths.length) return true; // broken text: lz-string gives up here too
+    const len = code === lengths.length ? last + 1 : lengths[code];
+    total += len;
+    if (total > max) return false;
+    lengths.push(last + 1);
+    grow();
+    last = len;
+  }
+  return true;
+}
+
+
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 const num = (v: unknown, min: number, max: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min;
@@ -64,7 +119,9 @@ function unpackCharge(v: unknown): Charge {
 
 export function decodeBill(hash: string): Bill | null {
   try {
-    const json = decompressFromEncodedURIComponent(hash.replace(/^#/, ""));
+    const packed = hash.replace(/^#/, "");
+    if (!unpacksWithin(packed)) return null;
+    const json = decompressFromEncodedURIComponent(packed);
     if (!json) return null;
     const p = JSON.parse(json) as unknown[];
     if (!Array.isArray(p) || p[0] !== 1) return null;

@@ -67,8 +67,9 @@ The link token goes in `Authorization: Bearer <token>`, never in the URL. Bodies
 | --- | --- | --- | --- |
 | `POST` | `/api/live` | `{ data, paid? }` (packed bill, as in a simple link; `paid` = keys already marked on the phone) | `{ token, owner }` (201) |
 | `GET` | `/api/live` | | `{ data, paid: ["0>2", …] }` |
-| `PUT` | `/api/live` | `{ owner, data }` | `{ paid }`; drops paid marks for transfers that no longer exist |
-| `POST` | `/api/live/paid` | `{ key: "0>2", paid: true }` | `{ paid }`; sends the push messages |
+| `PUT` | `/api/live` | `{ owner, data }` | `{ paid }`; keeps a paid mark only if the same two people still owe the same amount |
+| `DELETE` | `/api/live` | `{ owner }` | `{ success: true }`; the bill, its marks and its subscriptions are gone |
+| `POST` | `/api/live/paid` | `{ key: "0>2", paid: true, amount? }` (`amount` = what the phone shows) | `{ paid }`; sends the push messages |
 | `POST` | `/api/live/push` | `{ personIndex, subscription }` | 201 |
 | `DELETE` | `/api/live/push` | `{ endpoint }` | `{ success: true }` |
 
@@ -77,11 +78,11 @@ Transfer keys are person positions (`from>to`). The server always recomputes the
 | Status | Code | When |
 | --- | --- | --- |
 | 400 | `BAD_REQUEST` | not JSON, or a missing field |
-| 400 | `BAD_BILL` | the packed bill doesn't decode, or has no items or people |
+| 400 | `BAD_BILL` | the packed bill doesn't decode, unpacks to over 200k characters, or has no items or people |
 | 400 | `BAD_SUBSCRIPTION` | push details are malformed or not from a known push service |
-| 403 | `NOT_OWNER` | `PUT` without the right owner token |
-| 404 | `BILL_NOT_FOUND` | wrong token, or the bill expired (90 days) |
-| 409 | `UNKNOWN_TRANSFER` | that transfer isn't in the current bill |
+| 403 | `NOT_OWNER` | `PUT` or `DELETE` without the right owner token |
+| 404 | `BILL_NOT_FOUND` | wrong token, or the bill was deleted or expired (90 days) |
+| 409 | `UNKNOWN_TRANSFER` | that transfer isn't in the current bill, or its amount changed |
 | 413 | `BILL_TOO_LARGE` | packed bill over 30k characters |
 | 429 | `RATE_LIMITED` | too many requests, or too many devices on one bill |
 | 503 | `LIVE_NOT_CONFIGURED` | `DATABASE_URL` not set |

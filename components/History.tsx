@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { deleteBill, listBills, saveBill, setCurrentId } from "@/lib/history";
+import { LiveError, deleteLive } from "@/lib/live-client";
 import { billTitle, shortDate } from "@/lib/message";
 import { rp } from "@/lib/money";
 import { computeBill } from "@/lib/split";
@@ -14,6 +15,7 @@ export default function History() {
   const router = useRouter();
   const [bills, setBills] = useState<Bill[]>(() => listBills());
   const [confirm, setConfirm] = useState<Bill | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const toast = useToast();
 
   const open = (b: Bill) => {
@@ -30,10 +32,32 @@ export default function History() {
       createdAt: now,
       updatedAt: now,
       settled: [],
+      // The copy is its own bill: without this it would edit the original's live link.
+      live: undefined,
     };
     saveBill(copy);
     setBills(listBills());
     toast.show("Copied. Same people and items, nothing marked paid.");
+  }
+
+  /** A live bill goes offline first, so "Deleted" is never shown while friends can still open it. */
+  async function remove(b: Bill) {
+    setDeleting(true);
+    try {
+      if (b.live) {
+        await deleteLive(b.live.token, b.live.owner).catch((e) => {
+          if (!(e instanceof LiveError && e.status === 404)) throw e; // 404: already gone
+        });
+      }
+      deleteBill(b.id);
+      setBills(listBills());
+      setConfirm(null);
+      toast.show("Deleted");
+    } catch {
+      toast.show("Not deleted: couldn't take the live link offline. Try again when you're connected.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -97,7 +121,10 @@ export default function History() {
 
       <Sheet open={!!confirm} onClose={() => setConfirm(null)} title="Delete this bill?">
         <p className="text-ink-2">
-          “{confirm ? billTitle(confirm) : ""}” will be gone from this device. Links you already shared keep working.
+          “{confirm ? billTitle(confirm) : ""}” will be gone from this device.{" "}
+          {confirm?.live
+            ? "Its live link stops working for everyone. Simple links can't be taken back."
+            : "Links you already shared keep working."}
         </p>
         <div className="mt-5 flex gap-2">
           <Btn kind="outline" className="flex-1" onClick={() => setConfirm(null)}>
@@ -105,15 +132,10 @@ export default function History() {
           </Btn>
           <Btn
             className="flex-1 !bg-stamp !text-white !shadow-none"
-            onClick={() => {
-              if (!confirm) return;
-              deleteBill(confirm.id);
-              setBills(listBills());
-              setConfirm(null);
-              toast.show("Deleted");
-            }}
+            disabled={deleting}
+            onClick={() => confirm && remove(confirm)}
           >
-            Delete
+            {deleting ? "Deleting…" : "Delete"}
           </Btn>
         </div>
       </Sheet>

@@ -6,10 +6,10 @@ import { clearCurrentId, getBill, getCurrentId, saveBill, setCurrentId } from "@
 import { billTitle, shortDate, whatsappText } from "@/lib/message";
 import { rp } from "@/lib/money";
 import { sampleBill } from "@/lib/sample";
-import { fingerprint, localKeys, serverKey } from "@/lib/live";
+import { carryPaid, fingerprint, localKeys, serverKey } from "@/lib/live";
 import { LiveError, createLive, setPaid, updateLive, useLivePoll } from "@/lib/live-client";
 import { settle, transferKey, type Transfer } from "@/lib/settle";
-import { encodeBill, liveUrl, shareUrl } from "@/lib/share";
+import { decodeBill, encodeBill, liveUrl, shareUrl } from "@/lib/share";
 import { computeBill } from "@/lib/split";
 import { emptyBill, type Bill } from "@/lib/types";
 import { ArrowIcon, ShareIcon } from "./icons";
@@ -37,6 +37,13 @@ function initialBill(): Bill {
   return (id && getBill(id)) || emptyBill();
 }
 
+/** This phone's LUNAS marks that still hold after an edit. */
+function stillPaid(before: Bill, after: Bill): string[] {
+  const was = new Map(settle(before, computeBill(before)).transfers.map((t) => [transferKey(t), t.amount]));
+  const now = new Map(settle(after, computeBill(after)).transfers.map((t) => [transferKey(t), t.amount]));
+  return before.settled.filter((k) => now.has(k) && now.get(k) === was.get(k));
+}
+
 export default function Editor() {
   const [bill, setBill] = useState<Bill>(initialBill);
   const [step, setStep] = useState<Step>("receipt");
@@ -60,13 +67,24 @@ export default function Editor() {
     if (bill.items.length) setCurrentId(bill.id);
   }, [bill]);
 
-  const update = useCallback((fn: (b: Bill) => Bill) => setBill((b) => ({ ...fn(b), updatedAt: Date.now() })), []);
+  const update = useCallback(
+    (fn: (b: Bill) => Bill) =>
+      setBill((b) => {
+        const next = { ...fn(b), updatedAt: Date.now() };
+        // LUNAS stays only while the same two people owe the same amount.
+        if (next.settled.length && next.settled === b.settled) next.settled = stillPaid(b, next);
+        return next;
+      }),
+    [],
+  );
 
   // ---- live link: the server copy decides which transfers are paid ----
   const applyPaid = useCallback(
-    (paid: string[]) =>
+    (data: string, paid: string[]) =>
       setBill((b) => {
-        const next = localKeys(b, paid);
+        // The marks belong to the server's copy; this phone may already have newer edits.
+        const server = decodeBill(data);
+        const next = server ? localKeys(b, carryPaid(server, b, paid)) : [];
         const same = next.length === b.settled.length && next.every((k) => b.settled.includes(k));
         return same ? b : { ...b, settled: next };
       }),
@@ -76,7 +94,7 @@ export default function Editor() {
   const liveToken = bill.live?.token;
   const { markChanged } = useLivePoll(
     liveToken,
-    (r) => applyPaid(r.paid),
+    (r) => applyPaid(r.data, r.paid),
     () => liveToken && dropLive(liveToken),
   );
 
@@ -92,7 +110,7 @@ export default function Editor() {
         const r = await updateLive(token, owner, data);
         markChanged();
         setBill((b) => (b.live?.token === token ? { ...b, live: { ...b.live, synced: fp } } : b));
-        applyPaid(r.paid);
+        applyPaid(data, r.paid);
       } catch (e) {
         // Expired or not ours any more: the next share makes a fresh live link.
         if (e instanceof LiveError && (e.status === 404 || e.status === 403)) dropLive(token);
@@ -136,10 +154,10 @@ export default function Editor() {
       const key = serverKey(bill, t);
       if (!bill.live || !key) return;
       markChanged();
-      setPaid(bill.live.token, key, paid)
+      setPaid(bill.live.token, key, paid, t.amount)
         .then((r) => {
           markChanged();
-          applyPaid(r.paid);
+          applyPaid(encodeBill(bill), r.paid);
         })
         .catch((e) => notify(e instanceof LiveError ? e.message : "Couldn't save that. Try again."));
     },

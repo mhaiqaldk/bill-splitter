@@ -16,7 +16,7 @@ See README.md for features, commands and the API error table. Keep that table in
 - Live links: the browser never talks to the database. Tables sit in cuaca's Supabase project; RLS policies exist only for `patungan_app`, which has grants on Patungan's three tables only (never use cuaca's secret key here). anon/authenticated get nothing; only `/api/live*` touches them. Store only SHA-256 hashes of tokens. Link holders may only add or remove paid marks; amounts change only with the owner token, and the server recomputes transfers itself. Push endpoints are limited to known push services (no SSRF).
 - `/api/scan` checks size and magic bytes and has a best-effort in-memory rate limit. A hard spending cap in the OpenRouter dashboard is the real safety net.
 - Simple links put the bill in the URL hash, so names and amounts never reach the server. Live links store the packed bill in Supabase for 90 days. The QRIS image stays in localStorage and is never put in either.
-- Transfer keys on the server are person positions (`"0>2"`); `lib/live.ts` maps them to local ids. Keep `decodeBill` ids stable (`p0`, `i0`).
+- Transfer keys on the server are person positions (`"0>2"`); `lib/live.ts` maps them to local ids. Keep `decodeBill` ids stable (`p0`, `i0`). Positions shift when someone is removed, so anything kept across an edit (paid marks, push subscriptions, "which one are you") is matched by name, and a paid mark also needs the same amount (`carryPaid`).
 - `public/sw.js` holds both offline caching and push handlers; bump `VERSION` when changing it.
 
 ## How to verify (before saying a change is done)

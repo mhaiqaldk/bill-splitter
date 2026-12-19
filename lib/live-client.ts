@@ -50,8 +50,11 @@ export const createLive = (data: string, paid: string[] = []) => call<LiveCreate
 export const getLive = (token: string) => call<LiveGet>("GET", "", token);
 export const updateLive = (token: string, owner: string, data: string) =>
   call<{ paid: string[] }>("PUT", "", token, { owner, data });
-export const setPaid = (token: string, key: string, paid: boolean) =>
-  call<{ paid: string[] }>("POST", "/paid", token, { key, paid });
+/** Takes the bill offline for everyone. */
+export const deleteLive = (token: string, owner: string) => call<object>("DELETE", "", token, { owner });
+/** `amount` is what this phone shows, so the server can refuse if the bill just changed. */
+export const setPaid = (token: string, key: string, paid: boolean, amount: number) =>
+  call<{ paid: string[] }>("POST", "/paid", token, { key, paid, amount });
 export const subscribePush = (token: string, personIndex: number, subscription: PushSubscriptionJSON) =>
   call<object>("POST", "/push", token, { personIndex, subscription });
 export const unsubscribePush = (token: string, endpoint: string) =>
