@@ -106,6 +106,8 @@ async function callModel(model: string, dataUrl: string, key: string): Promise<S
     body: JSON.stringify({
       model,
       temperature: 0,
+      // Plenty for 100 items; stops a runaway answer from using up the allowance.
+      max_tokens: 8000,
       messages: [
         {
           role: "user",
@@ -139,9 +141,9 @@ export async function scanReceipt(bytes: Uint8Array, mime: string): Promise<Scan
   const dataUrl = `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
 
   let last: unknown;
-  for (const model of models) {
-    // Two tries per model: free models often return broken JSON once.
-    for (let attempt = 0; attempt < 2; attempt++) {
+  for (const [m, model] of models.entries()) {
+    // Free models often return broken JSON once, so the first gets two tries. At most 3 AI calls per photo.
+    for (let attempt = 0; attempt < (m === 0 ? 2 : 1); attempt++) {
       try {
         return await callModel(model, dataUrl, key);
       } catch (e) {

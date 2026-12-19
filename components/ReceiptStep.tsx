@@ -31,6 +31,8 @@ type ScanResponse = {
 };
 
 /** "2x Es teh" or "2 x Es teh" -> qty 2, name "Es teh" */
+/** Said before the photo is taken. Patungan itself keeps no copy. */
+const SCAN_NOTICE = "Scanning sends the photo to an outside AI service. We don't keep it.";
 const OFFLINE_SCAN = "You're offline, and scanning needs internet. Type the items in, or scan when you're back online.";
 
 function parseName(raw: string): { qty: number; name: string } {
@@ -153,6 +155,7 @@ export function ReceiptStep({ bill, math, update, notify, scanTotal, setScanTota
               Type items
             </Btn>
           </div>
+          <p className="mx-auto mt-4 max-w-[280px] text-sm text-on-brand-2">{SCAN_NOTICE}</p>
           {scanError && (
             <p className="mx-auto mt-4 max-w-[300px] rounded-xl bg-on-brand/10 px-3 py-2 text-sm">{scanError}</p>
           )}
@@ -178,6 +181,7 @@ export function ReceiptStep({ bill, math, update, notify, scanTotal, setScanTota
           <CameraIcon /> {hasItems ? "Scan more" : "Scan"}
         </button>
       </div>
+      <p className="-mt-2 mb-2 text-right text-xs text-ink-2">{SCAN_NOTICE}</p>
       {scanError && <p className="mb-2 text-sm text-stamp">{scanError}</p>}
 
       <ul>

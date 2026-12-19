@@ -1,10 +1,11 @@
-import { ApiError, clientIp, errorResponse, rateLimit } from "@/lib/api";
+import { ApiError, clientIp, errorResponse, rateLimit, sameSite } from "@/lib/api";
 import { MAX_IMAGE_BYTES, imageMime, scanReceipt } from "@/lib/scan";
 
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
   try {
+    sameSite(req);
     const length = Number(req.headers.get("content-length") ?? 0);
     if (length > MAX_IMAGE_BYTES + 64 * 1024) {
       throw new ApiError(413, "FILE_TOO_LARGE", "That photo is too big. Try again (we shrink photos before sending).");

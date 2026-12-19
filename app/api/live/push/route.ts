@@ -24,6 +24,11 @@ function readSubscription(v: unknown): { endpoint: string; p256dh: string; auth:
   ) {
     throw new ApiError(400, "BAD_SUBSCRIPTION", "This browser's notification details didn't look right.");
   }
+  // A real browser key is a 65-byte point (it starts with 4) and a 16-byte secret.
+  const point = Buffer.from(p256dh, "base64url");
+  if (point.length !== 65 || point[0] !== 4 || Buffer.from(auth, "base64url").length !== 16) {
+    throw new ApiError(400, "BAD_SUBSCRIPTION", "This browser's notification details didn't look right.");
+  }
   return { endpoint, p256dh, auth };
 }
 
@@ -41,6 +46,8 @@ export async function POST(req: Request) {
       throw new ApiError(400, "BAD_REQUEST", "Pick who you are first.");
     }
     const sub = readSubscription(body.subscription);
+    // One person can't fill a bill's 60 places in one go.
+    limit("live-push-bill", `${row.id}:${clientIp(req)}`, 10);
 
     const [{ count }] = await sql()<{ count: number }[]>`
       select count(*)::int as count from push_subscriptions where bill_id = ${row.id}`;

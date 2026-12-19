@@ -1,6 +1,6 @@
 import { after } from "next/server";
-import { ApiError, clientIp, errorResponse, limit, readJson } from "@/lib/api";
-import { transfersOf } from "@/lib/live";
+import { ApiError, allow, clientIp, errorResponse, limit, readJson } from "@/lib/api";
+import { fingerprint, transfersOf } from "@/lib/live";
 import { bearer, loadBill, noStore, paidKeys, parseBill } from "@/lib/live-server";
 import { billTitle } from "@/lib/message";
 import { rp } from "@/lib/money";
@@ -48,6 +48,9 @@ export async function POST(req: Request) {
       return { row, bill, transfer, paid, isNew, sendAllPaid };
     });
 
+    // Marking, undoing and marking again is one payment: one message per amount per hour, and 40 per bill.
+    const HOUR = 60 * 60_000;
+    const ping = (what: string) => allow("push-once", `${row.id}:${what}`, 1, HOUR) && allow("push-bill", row.id, 40, HOUR);
     if (isNew) {
       const url = `/s#live=${token}`;
       const title = billTitle(bill);
@@ -56,13 +59,15 @@ export async function POST(req: Request) {
       const payers = [...new Set(bill.payers.map((p) => index(p.personId)).filter((i) => i >= 0))];
       after(async () => {
         try {
-          await notifyPeople(row.id, [index(transfer.to)], {
-            title,
-            body: `${name(transfer.from)} paid you ${rp(transfer.amount)}`,
-            url,
-            tag: `${row.id.slice(0, 12)}:${key}`,
-          });
-          if (sendAllPaid) {
+          if (ping(`${name(transfer.from)}>${name(transfer.to)}:${transfer.amount}`)) {
+            await notifyPeople(row.id, [index(transfer.to)], {
+              title,
+              body: `${name(transfer.from)} paid you ${rp(transfer.amount)}`,
+              url,
+              tag: `${row.id.slice(0, 12)}:${key}`,
+            });
+          }
+          if (sendAllPaid && ping(`all:${fingerprint(row.data)}`)) {
             await notifyPeople(row.id, payers, {
               title,
               body: "Everyone's paid 🎉 This bill is all LUNAS.",

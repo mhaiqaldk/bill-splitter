@@ -289,7 +289,7 @@ export function SettleStep({ bill, math, settlement, update, notify, goSplit, on
           rows={2}
           className="mt-3 w-full resize-none rounded-xl bg-well px-3 py-2.5 outline-none"
         />
-        <p className="mt-1 text-sm text-ink-2">This goes in the share link, so friends can copy it.</p>
+        <p className="mt-1 text-sm text-ink-2">Anyone with the link can see this. A live link stays online for 90 days, or until you delete the bill.</p>
 
         <input ref={qrisRef} type="file" accept="image/*" className="hidden" onChange={(e) => onQris(e.target.files?.[0])} />
         <div className="mt-4 flex items-center gap-3">

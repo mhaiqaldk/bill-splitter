@@ -1,4 +1,4 @@
-import { clientIp, errorResponse, limit, readJson } from "@/lib/api";
+import { ApiError, clientIp, errorResponse, limit, readJson, sameSite } from "@/lib/api";
 import {
   bearer,
   checkOwner,
@@ -13,12 +13,20 @@ import { carryPaid, movedPeople, transfersOf } from "@/lib/live";
 import { sql } from "@/lib/db";
 
 /**
+ * Caps for everyone together, counted in the database, because the space is shared
+ * with other apps. 3,000 bills of 30 KB is at most about 90 MB.
+ */
+const MAX_NEW_PER_DAY = 200;
+const MAX_STORED = 3000;
+
+/**
  * Create a live bill. Returns the link token and the owner token (kept on the creator's phone).
  * `paid` carries marks already stamped LUNAS on that phone, saved together with the bill
  * so they can't get lost between two requests.
  */
 export async function POST(req: Request) {
   try {
+    sameSite(req);
     limit("live-create", clientIp(req), 20);
     const body = await readJson(req);
     const transfers = transfersOf(parseBill(body.data));
@@ -30,6 +38,13 @@ export async function POST(req: Request) {
     const id = hashToken(token);
     // Tidy up expired bills now and then; their payments and subscriptions go with them.
     await sql()`delete from live_bills where expires_at < now()`;
+    const [{ today, stored }] = await sql()<{ today: number; stored: number }[]>`
+      select count(*) filter (where created_at > now() - interval '1 day')::int as today, count(*)::int as stored
+      from live_bills`;
+    if (today >= MAX_NEW_PER_DAY || stored >= MAX_STORED) {
+      console.error(`[live:create] full: ${today} today, ${stored} stored`);
+      throw new ApiError(429, "LIVE_FULL", "Live links are resting for today. A simple link still works.");
+    }
     await sql().begin(async (tx) => {
       const allPaid = paid.length > 0 && paid.length === transfers.size;
       await tx`insert into live_bills (id, owner_hash, data, all_paid_notified)

@@ -1,6 +1,7 @@
 import "server-only";
 import postgres from "postgres";
 import { ApiError } from "./api";
+import { SUPABASE_CA } from "./supabase-ca";
 
 /**
  * Server-only Postgres connection as `patungan_app`, a role that can only touch
@@ -27,6 +28,6 @@ export function sql(): postgres.Sql {
   // Supabase's transaction pooler (port 6543) doesn't support prepared statements.
   // A slow query can't wedge the pool: the patungan_app role has statement_timeout = 8s
   // (supabase/migrations/0001), which works through the pooler.
-  client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 8, ssl: "require" });
+  client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 8, ssl: { ca: SUPABASE_CA } });
   return client;
 }

@@ -8,7 +8,7 @@ Split a bill by what each person actually had. Scan the receipt, tap who had wha
 
 ## What it does
 
-- **Scan a receipt.** A photo is shrunk in the browser and sent to `/api/scan`, which asks a vision model on OpenRouter to read the line items. You can always type items in by hand instead.
+- **Scan a receipt.** A photo is shrunk in the browser and sent to `/api/scan`, which asks a vision model on OpenRouter to read the line items. The app says so next to the scan button, and keeps no copy. You can always type items in by hand instead.
 - **Itemised split.** Pick a name, then tap the items they had. Shared items split evenly, or by portions ("2 of 3 sate").
 - **Fair extras.** Discount, service charge and tax (PB1 10%, PPN 11%, or the amount printed on the receipt) are split in proportion to each person's subtotal. A largest-remainder step keeps every share in whole rupiah while still adding up exactly to the receipt total.
 - **Settle up.** Choose who paid (one or several people) and get the fewest transfers. Mark each one paid to stamp it *LUNAS*.
@@ -52,10 +52,11 @@ Errors always look like `{ success: false, error, code }`:
 | Status | Code | When |
 | --- | --- | --- |
 | 400 | `BAD_REQUEST` / `FILE_MISSING` | no form or no image |
+| 403 | `WRONG_SITE` | another website sent the request |
 | 413 | `FILE_TOO_LARGE` | over 4 MB |
 | 415 | `NOT_AN_IMAGE` | not a real JPEG/PNG/WebP (checked by its first bytes) |
 | 422 | `NOT_A_RECEIPT` / `NO_ITEMS` | the model found nothing to split |
-| 429 | `RATE_LIMITED` / `DAILY_LIMIT` | too many scans |
+| 429 | `RATE_LIMITED` / `DAILY_LIMIT` | too many scans (8 per 10 minutes and 30 a day per person, 300 a day in all) |
 | 502 | `LLM_FAILED` / `LLM_BAD_RESPONSE` | the models failed or returned bad JSON |
 | 503 | `SCAN_NOT_CONFIGURED` | `OPENROUTER_API_KEY` is not set |
 
@@ -72,6 +73,7 @@ The link token goes in `Authorization: Bearer <token>`, never in the URL. Bodies
 | `POST` | `/api/live/paid` | `{ key: "0>2", paid: true, amount? }` (`amount` = what the phone shows) | `{ paid }`; sends the push messages |
 | `POST` | `/api/live/push` | `{ personIndex, subscription }` | 201 |
 | `DELETE` | `/api/live/push` | `{ endpoint }` | `{ success: true }` |
+| `GET` | `/api/live/cleanup` | | `{ success: true }`; erases expired bills (Vercel cron, daily) |
 
 Transfer keys are person positions (`from>to`). The server always recomputes the transfers from the stored bill, so a link holder can only mark paid or not paid, never change amounts.
 
@@ -80,11 +82,13 @@ Transfer keys are person positions (`from>to`). The server always recomputes the
 | 400 | `BAD_REQUEST` | not JSON, or a missing field |
 | 400 | `BAD_BILL` | the packed bill doesn't decode, unpacks to over 200k characters, or has no items or people |
 | 400 | `BAD_SUBSCRIPTION` | push details are malformed or not from a known push service |
+| 403 | `WRONG_SITE` | another website tried to create a bill |
 | 403 | `NOT_OWNER` | `PUT` or `DELETE` without the right owner token |
 | 404 | `BILL_NOT_FOUND` | wrong token, or the bill was deleted or expired (90 days) |
 | 409 | `UNKNOWN_TRANSFER` | that transfer isn't in the current bill, or its amount changed |
 | 413 | `BILL_TOO_LARGE` | packed bill over 30k characters |
 | 429 | `RATE_LIMITED` | too many requests, or too many devices on one bill |
+| 429 | `LIVE_FULL` | 200 new live bills in a day, or 3,000 stored (everyone together) |
 | 503 | `LIVE_NOT_CONFIGURED` | `DATABASE_URL` not set |
 | 503 | `PUSH_NOT_CONFIGURED` | VAPID keys not set |
 
