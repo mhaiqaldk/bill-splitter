@@ -95,6 +95,8 @@ export function normalise(raw: Record<string, unknown>, model: string): ScanResu
   };
 }
 
+const BUSY_MSG = "The scanner is busy. Try again in a minute, or type the items in.";
+
 async function callModel(model: string, dataUrl: string, key: string): Promise<ScanResult> {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -123,7 +125,9 @@ async function callModel(model: string, dataUrl: string, key: string): Promise<S
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.error(`[scan] ${model} -> ${res.status} ${body.slice(0, 300)}`);
-    throw new ApiError(502, "LLM_FAILED", "The scanner is busy. Try again in a minute, or type the items in.");
+    // The free daily cap is per account, so every other free model would be refused too: stop here.
+    if (res.status === 429 && body.includes("free-models-per-day")) throw new ApiError(502, "LLM_DAILY_LIMIT", BUSY_MSG);
+    throw new ApiError(502, "LLM_FAILED", BUSY_MSG);
   }
   const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const text = json.choices?.[0]?.message?.content ?? "";
@@ -153,7 +157,7 @@ export async function scanReceipt(bytes: Uint8Array, mime: string): Promise<Scan
       } catch (e) {
         last = e;
         // A clear "not a receipt" answer won't change on retry.
-        if (e instanceof ApiError && (e.code === "NOT_A_RECEIPT" || e.code === "NO_ITEMS")) throw e;
+        if (e instanceof ApiError && (e.code === "NOT_A_RECEIPT" || e.code === "NO_ITEMS" || e.code === "LLM_DAILY_LIMIT")) throw e;
         if (e instanceof ApiError && e.code === "LLM_FAILED") break; // move on to the next model
       }
     }

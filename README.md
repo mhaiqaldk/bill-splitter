@@ -58,6 +58,7 @@ Errors always look like `{ success: false, error, code }`:
 | 422 | `NOT_A_RECEIPT` / `NO_ITEMS` | the model found nothing to split |
 | 429 | `RATE_LIMITED` / `DAILY_LIMIT` | too many scans (8 per 10 minutes and 30 a day per person, 300 a day in all) |
 | 502 | `LLM_FAILED` / `LLM_BAD_RESPONSE` | the models failed or returned bad JSON |
+| 502 | `LLM_DAILY_LIMIT` | OpenRouter's free daily cap is used up (resets 00:00 UTC); same busy message, and no other model is tried |
 | 503 | `SCAN_NOT_CONFIGURED` | `OPENROUTER_API_KEY` is not set |
 
 ### Live bills
