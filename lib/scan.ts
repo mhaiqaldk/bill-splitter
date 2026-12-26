@@ -123,7 +123,7 @@ async function callModel(model: string, dataUrl: string, key: string): Promise<S
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.error(`[scan] ${model} -> ${res.status} ${body.slice(0, 300)}`);
-    throw new ApiError(502, "LLM_FAILED", "The scanner is busy right now.");
+    throw new ApiError(502, "LLM_FAILED", "The scanner is busy. Try again in a minute, or type the items in.");
   }
   const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const text = json.choices?.[0]?.message?.content ?? "";
@@ -137,12 +137,14 @@ export async function scanReceipt(bytes: Uint8Array, mime: string): Promise<Scan
   const models = [
     process.env.OPENROUTER_VISION_MODEL || "google/gemma-4-31b-it:free",
     process.env.OPENROUTER_VISION_FALLBACK || "nvidia/nemotron-3.5-super-vl:free",
+    // Paid (about $0.00025 a photo), so it only runs when both free ones fail.
+    process.env.OPENROUTER_VISION_PAID || "google/gemma-4-31b-it",
   ];
   const dataUrl = `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
 
   let last: unknown;
   for (const [m, model] of models.entries()) {
-    // Free models often return broken JSON once, so the first gets two tries. At most 3 AI calls per photo.
+    // Free models often return broken JSON once, so the first gets two tries. At most 4 AI calls per photo.
     for (let attempt = 0; attempt < (m === 0 ? 2 : 1); attempt++) {
       try {
         return await callModel(model, dataUrl, key);
