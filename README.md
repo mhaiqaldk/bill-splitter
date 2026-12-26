@@ -8,7 +8,7 @@ Split a bill by what each person actually had. Scan the receipt, tap who had wha
 
 ## What it does
 
-- **Scan a receipt.** A photo is shrunk in the browser and sent to `/api/scan`, which asks a vision model on OpenRouter to read the line items (two free models first, then a cheap paid one, which needs credits on the OpenRouter account). The app says so next to the scan button, and keeps no copy. You can always type items in by hand instead.
+- **Scan a receipt.** A photo is shrunk in the browser and sent to `/api/scan`, which asks a vision model on OpenRouter to read the line items (three named free models first, then `openrouter/free`, which picks any free one that reads images). The app says so next to the scan button, and keeps no copy. You can always type items in by hand instead.
 - **Itemised split.** Pick a name, then tap the items they had. Shared items split evenly, or by portions ("2 of 3 sate").
 - **Fair extras.** Discount, service charge and tax (PB1 10%, PPN 11%, or the amount printed on the receipt) are split in proportion to each person's subtotal. A largest-remainder step keeps every share in whole rupiah while still adding up exactly to the receipt total.
 - **Settle up.** Choose who paid (one or several people) and get the fewest transfers. Mark each one paid to stamp it *LUNAS*.

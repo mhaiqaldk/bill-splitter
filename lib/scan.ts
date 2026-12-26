@@ -137,14 +137,16 @@ export async function scanReceipt(bytes: Uint8Array, mime: string): Promise<Scan
   const models = [
     process.env.OPENROUTER_VISION_MODEL || "google/gemma-4-31b-it:free",
     process.env.OPENROUTER_VISION_FALLBACK || "nvidia/nemotron-3.5-super-vl:free",
-    // Paid (about $0.00025 a photo), so it only runs when both free ones fail.
-    process.env.OPENROUTER_VISION_PAID || "google/gemma-4-31b-it",
+    // A third free model on a different provider, for when Google and Nvidia are both busy.
+    process.env.OPENROUTER_VISION_THIRD || "particle-ai/particle-1:free",
+    // Last resort, still free: OpenRouter picks any free model that can read images.
+    process.env.OPENROUTER_VISION_LAST || "openrouter/free",
   ];
   const dataUrl = `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
 
   let last: unknown;
   for (const [m, model] of models.entries()) {
-    // Free models often return broken JSON once, so the first gets two tries. At most 4 AI calls per photo.
+    // Free models often return broken JSON once, so the first gets two tries. At most 5 AI calls per photo.
     for (let attempt = 0; attempt < (m === 0 ? 2 : 1); attempt++) {
       try {
         return await callModel(model, dataUrl, key);
